@@ -15,13 +15,13 @@ public static class JobTierSetup
     {
         if (EditorApplication.isPlaying)
         {
-            EditorUtility.DisplayDialog("Game UI", "플레이 모드를 끈 상태에서 실행해주세요.", "확인");
+            SetupNotice.Show("Game UI", "플레이 모드를 끈 상태에서 실행해주세요.");
             return;
         }
         PlayerHealth player = UnityEngine.Object.FindAnyObjectByType<PlayerHealth>(FindObjectsInactive.Include);
         if (player == null)
         {
-            EditorUtility.DisplayDialog("Game UI", "씬에서 Player(PlayerHealth)를 찾지 못했습니다.", "확인");
+            SetupNotice.Show("Game UI", "씬에서 Player(PlayerHealth)를 찾지 못했습니다.");
             return;
         }
         GameObject go = player.gameObject;
@@ -45,11 +45,12 @@ public static class JobTierSetup
         Configure(Ensure<ShadowPierceSkill>(go), KeyCode.Z, 5f, arrow, enemies);
         Configure(Ensure<CurseBurstSkill>(go), KeyCode.X, 8f, arrow, enemies);
         Configure(Ensure<DarkSnipeSkill>(go), KeyCode.C, 14f, arrow, enemies);
-        Configure(Ensure<ShadowStepDash>(go), KeyCode.LeftShift, 2.5f, arrow, enemies);
+        ConfigureAddon(Ensure<ShadowStepDash>(go), arrow, enemies);      // 팀 대쉬 위에 얹는 효과
+        ConfigureAddon(Ensure<ShadowMarkPassive>(go), arrow, enemies);   // 패시브: 확률 표식 + 죽으면 퍼짐
         Configure(Ensure<GaleBarrageSkill>(go), KeyCode.Z, 7f, arrow, enemies);
         Configure(Ensure<WindVortexSkill>(go), KeyCode.X, 9f, arrow, enemies);
         Configure(Ensure<PiercingGaleSkill>(go), KeyCode.C, 12f, arrow, enemies);
-        Configure(Ensure<WindRushDash>(go), KeyCode.LeftShift, 2.5f, arrow, enemies);
+        ConfigureAddon(Ensure<WindRushDash>(go), arrow, enemies);        // 팀 대쉬 위에 얹는 효과
         WindSpiritPassive spirit = Ensure<WindSpiritPassive>(go);
         SetRefs(spirit, arrow, enemies);
         spirit.enabled = false;
@@ -68,9 +69,11 @@ public static class JobTierSetup
         }
 
         EditorSceneManager.MarkSceneDirty(go.scene);
+        EditorSceneManager.SaveScene(go.scene); // 바로 저장
         Selection.activeGameObject = go;
-        Debug.Log($"[JobTierSetup] 3차 스킬 9개 + 4차 스킬 {fourth}개를 Player에 붙였습니다. 씬을 저장해주세요. " +
+        Debug.Log($"[JobTierSetup] 3차 스킬 10개 + 4차 스킬 {fourth}개를 Player에 붙이고 씬을 저장했습니다. " +
                   "(테스트: 2차 전직 후 플레이 중 F9 = 3차 창, F10 = 4차 창)", go);
+        SetupNotice.Show("Game UI", "3차·4차 전직을 설정하고 씬을 저장했어요.\n(3차 Lv70 / 4차 Lv120, 테스트: 플레이 중 F9 / F10)");
     }
 
     private static Type FindType(string name)
@@ -97,6 +100,12 @@ public static class JobTierSetup
         so.ApplyModifiedProperties();
         SetRefs(skill, arrow, enemies);
         skill.enabled = false;
+    }
+
+    private static void ConfigureAddon(Behaviour b, Sprite arrow, UnityEngine.Object enemies)
+    {
+        SetRefs(b, arrow, enemies);
+        b.enabled = false;
     }
 
     private static void SetRefs(Component c, Sprite arrow, UnityEngine.Object enemies)

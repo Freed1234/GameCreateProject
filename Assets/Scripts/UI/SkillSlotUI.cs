@@ -49,8 +49,14 @@ public class SkillSlotUI : MonoBehaviour
         skillSource = source;
         skill = source as ISkillCooldown;
         if (icon != null)
-            icon.sprite = source is ArcherSkillBase archer && archer.SkillIcon != null ? archer.SkillIcon : defaultIcon;
+        {
+            Sprite own = SkillIcons.For(source); // 받은 아이콘이 있으면 그걸로
+            icon.sprite = own != null ? own : source is ArcherSkillBase archer && archer.SkillIcon != null ? archer.SkillIcon : defaultIcon;
+        }
+        nextIconCheck = Time.unscaledTime + 0.5f;
     }
+
+    private float nextIconCheck;
 
     private void Awake()
     {
@@ -182,6 +188,14 @@ public class SkillSlotUI : MonoBehaviour
             }
         }
 
+        // 대쉬 칸 아이콘은 직업·단계가 바뀌면 같이 바뀜
+        if (icon != null && skillSource != null && Time.unscaledTime >= nextIconCheck)
+        {
+            nextIconCheck = Time.unscaledTime + 0.5f;
+            Sprite own = SkillIcons.For(skillSource);
+            if (own != null && icon.sprite != own) icon.sprite = own;
+        }
+
         bool hasSkill = skill != null && skillSource != null;
         var progression = PlayerProgression.Instance;
         bool hasJob = progression != null && progression.CurrentJob != PlayerJob.None;
@@ -205,11 +219,6 @@ public class SkillSlotUI : MonoBehaviour
 
         if (icon != null)
         {
-            if (skillSource is StackDashUIAdapter)
-            {
-                bool second = SecondJobSystem.Instance != null && SecondJobSystem.Instance.HasAdvanced;
-                icon.sprite = second ? SecondArcherFx.DashIcon : defaultIcon;
-            }
             icon.enabled = usable && icon.sprite != null;
             icon.color = cooling ? Color.black : usable ? Color.white : new Color(1f, 1f, 1f, 0.35f);
         }

@@ -26,7 +26,8 @@ public class DamageTracker : MonoBehaviour
     // ───────── 자동 설치 ─────────
     // 게임 씬(GameSession이 있는 씬)에 DamageTracker가 없으면 자동으로 만들어 붙입니다.
     // → Build Gameplay UI를 다시 실행하지 않아도 데미지 숫자/흡혈이 동작
-    // UI-only merge: opt-in combat feedback; no automatic installation.
+    // (화면 표시만 함. 흡혈은 증강을 가졌을 때만 동작하고, 지금은 증강이 꺼져 있어서 영향 없음)
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Bootstrap()
     {
         SceneManager.sceneLoaded -= OnSceneLoaded;

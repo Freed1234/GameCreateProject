@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -65,7 +65,7 @@ public class ThunderSpiritArrow : FourthJobSkill
         arrowRenderer.sprite = arrowFrames ? SkillFx.LoopFrame(ArrowFx, 0f, 14f)
             : arrowSprite != null ? arrowSprite : SkillUtil.ArrowSprite();
         arrowRenderer.color = arrowFrames ? Color.white : JobTierUtil.BoltColor;
-        arrow.transform.localScale = Vector3.one * (arrowFrames ? arrowLength / arrowRenderer.sprite.bounds.size.x : 1.8f);
+        arrow.transform.localScale = Vector3.one * (arrowFrames ? arrowLength / arrowRenderer.sprite.bounds.size.x : SkillUtil.ArrowScale(arrowRenderer.sprite, 1.8f));
         arrow.SetActive(true);
 
         Vector2 pos = Origin;
@@ -86,6 +86,8 @@ public class ThunderSpiritArrow : FourthJobSkill
         arrow.SetActive(false);
 
         // 2) 명중 폭발 (그림이 있으면 그림, 없으면 원)
+        PlayImpact();
+        ScreenShake.Add(0.18f, 0.22f);
         if (!SkillFx.Anim(HitFx, pos, hitSize, 0.5f, 0f, 64))
         {
             SkillFx.Burst(pos, 0.5f, 3.2f, new Color(1f, 0.95f, 0.6f, 0.9f), 0.3f);
@@ -101,6 +103,8 @@ public class ThunderSpiritArrow : FourthJobSkill
         int perStep = Mathf.Max(1, Mathf.CeilToInt(total / (float)maxSteps));
         for (int start = 0; start < total; start += perStep)
         {
+            // 보스 처치 보상 창이 열린 프레임에는 EnemyHealth가 피해를 받지 않는다.
+            while (Time.timeScale <= 0f) yield return null;
             int end = Mathf.Min(total, start + perStep);
             for (int i = start; i < end; i++)
             {

@@ -15,7 +15,7 @@ public class SkillFxImporter : AssetPostprocessor
         importer.textureType = TextureImporterType.Sprite;
         importer.spriteImportMode = SpriteImportMode.Single;
         importer.filterMode = FilterMode.Point;
-        importer.textureCompression = TextureImporterCompression.Uncompressed;
+        importer.textureCompression = TextureImporterCompression.CompressedHQ; // 고화질 압축(BC7): 화질 거의 그대로, 메모리 1/4
         importer.mipmapEnabled = false;
         importer.alphaIsTransparency = true;
         importer.wrapMode = TextureWrapMode.Clamp;

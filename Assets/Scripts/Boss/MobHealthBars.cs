@@ -14,6 +14,8 @@ public class MobHealthBars : MonoBehaviour
     [SerializeField] private Color fillColor = new Color(0.9f, 0.2f, 0.2f);
     [SerializeField] private Color backColor = new Color(0f, 0f, 0f, 0.7f);
     [SerializeField] private int sortingOrder = 80;
+    [Tooltip("켜면 체력바를 몹 바로 위 순서로 그림 → 몹이 바위·나무 뒤에 있으면 체력바도 가려짐. 끄면 항상 맨 위(Sorting Order 값)")]
+    [SerializeField] private bool followEnemySorting = true;
 
     private class Bar
     {
@@ -22,9 +24,42 @@ public class MobHealthBars : MonoBehaviour
         public float height;
     }
 
+    // ───────── 자동 설치 ─────────
+    // 게임 씬(GameSession이 있는 씬)에 MobHealthBars가 없으면 자동으로 만듭니다.
+    // → 보스 세팅(BossSystem)을 안 해도 몹 머리 위 HP바가 나옴. 화면 표시만 하고 게임 규칙은 안 바꿈
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void Bootstrap()
+    {
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoaded;
+        EnsureInstalled();
+    }
+
+    private static void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode) => EnsureInstalled();
+
+    private static void EnsureInstalled()
+    {
+        if (FindAnyObjectByType<GameSession>() == null) return;      // 메인 메뉴 등은 무시
+        if (FindAnyObjectByType<MobHealthBars>() != null) return;    // 이미 있음 (BossSystem 등)
+        new GameObject("MobHealthBars (auto)").AddComponent<MobHealthBars>();
+    }
+
     private readonly Dictionary<EnemyHealth, Bar> bars = new Dictionary<EnemyHealth, Bar>();
     private readonly List<EnemyHealth> removeBuffer = new List<EnemyHealth>();
     private readonly HashSet<EnemyHealth> seen = new HashSet<EnemyHealth>();
+
+    // 보스인지는 처음 한 번만 확인해서 기억 (GetComponent를 매 프레임 부르지 않게)
+    private readonly Dictionary<EnemyHealth, bool> bossCheck = new Dictionary<EnemyHealth, bool>();
+    private bool IsBoss(EnemyHealth enemy)
+    {
+        if (!bossCheck.TryGetValue(enemy, out bool boss))
+        {
+            boss = enemy.GetComponent<BossController>() != null || enemy.GetComponent<BossHitProxy>() != null;
+            if (bossCheck.Count > 512) bossCheck.Clear();
+            bossCheck[enemy] = boss;
+        }
+        return boss;
+    }
 
     private void LateUpdate()
     {
@@ -32,12 +67,13 @@ public class MobHealthBars : MonoBehaviour
             return;
 
         seen.Clear();
-        foreach (EnemyHealth enemy in SkillUtil.Enemies(SkillUtil.EnemyContainer(null)))
+        // 공용 적 목록을 그대로 읽음 (매 프레임 새 리스트를 만들지 않음)
+        List<EnemyHealth> enemies = SkillUtil.EnemiesNow(SkillUtil.EnemyContainer(null));
+        for (int i = 0; i < enemies.Count; i++)
         {
-            // The per-frame cache can still contain enemies removed after it was built.
-            if (enemy == null || !enemy.isActiveAndEnabled || enemy.IsDead)
-                continue;
-            if (enemy.GetComponent<BossController>() != null || enemy.GetComponent<BossHitProxy>() != null)
+            EnemyHealth enemy = enemies[i];
+            if (enemy == null) continue;
+            if (!bars.ContainsKey(enemy) && IsBoss(enemy))
                 continue;
             seen.Add(enemy);
 
@@ -87,14 +123,19 @@ public class MobHealthBars : MonoBehaviour
         back.transform.SetParent(root.transform, false);
         back.sprite = BossUtil.Square();
         back.color = backColor;
-        back.sortingOrder = sortingOrder;
+        // 몹과 같은 그리기 순서 바로 위 → 바위·나무 뒤로 몹이 숨으면 체력바도 같이 가려짐
+        int layer = sr != null ? sr.sortingLayerID : 0;
+        int order = sr != null && followEnemySorting ? sr.sortingOrder + 1 : sortingOrder;
+        back.sortingLayerID = layer;
+        back.sortingOrder = order;
         back.transform.localScale = new Vector3(size.x + 0.04f, size.y + 0.04f, 1f);
 
         SpriteRenderer fill = new GameObject("Fill").AddComponent<SpriteRenderer>();
         fill.transform.SetParent(root.transform, false);
         fill.sprite = BossUtil.SquareLeft();
         fill.color = fillColor;
-        fill.sortingOrder = sortingOrder + 1;
+        fill.sortingLayerID = layer;
+        fill.sortingOrder = order + 1;
         fill.transform.localPosition = new Vector3(-size.x * 0.5f, 0f, 0f);
 
         return new Bar { root = root.transform, fill = fill.transform, height = top + gap };

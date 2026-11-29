@@ -51,30 +51,11 @@ public static class GameUIBuilder
     private static readonly string[][] SlotKeywords =
     {
         new[] { "Dash" },
-        new[] { "ArcherVolley" },
+        new[] { "Piercing", "ArcherVolley" },
         new[] { "ArrowRain" },
         new[] { "CrystalArrow" },
     };
     private static readonly string[] SlotFallbackKeys = { "SHIFT", "Z", "X", "C" };
-
-    [MenuItem("Tools/Game UI/Connect Boss Augment Rewards")]
-    public static void ConnectBossRewards()
-    {
-        if (EditorApplication.isPlaying) return;
-        if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-        var scene = EditorSceneManager.OpenScene("Assets/Scenes/GameCreateProject.unity");
-        if (Object.FindAnyObjectByType<AugmentSystem>(FindObjectsInactive.Include) != null) return;
-        var canvas = GameObject.Find(CanvasName);
-        if (canvas == null) throw new System.InvalidOperationException("GameUICanvas is missing");
-        LoadAssets();
-        BuildAugmentPanel(canvas);
-        // Connect rewards without granting the old prototype's starting lifesteal buff.
-        var so = new SerializedObject(canvas.GetComponent<AugmentSystem>());
-        var entries = so.FindProperty("augments");
-        for (int i=0;i<entries.arraySize;i++) entries.GetArrayElementAtIndex(i).FindPropertyRelative("startOwned").boolValue=false;
-        so.ApplyModifiedPropertiesWithoutUndo();
-        EditorSceneManager.SaveScene(scene);
-    }
 
     [MenuItem("Tools/Game UI/Build Gameplay UI")]
     public static void Build()
@@ -713,6 +694,18 @@ public static class GameUIBuilder
     }
 
     // ───────────────────────── 증강 선택 (카드 3장) ─────────────────────────
+
+    // 증강 선택 창이 씬에 없으면(병합 때 빠진 씬) 게임 UI 캔버스에 다시 만듦. 이미 있으면 그대로 둠.
+    public static bool EnsureAugmentPanel()
+    {
+        if (Object.FindAnyObjectByType<AugmentSystem>(FindObjectsInactive.Include) != null) return false;
+        GameHUD hud = Object.FindAnyObjectByType<GameHUD>(FindObjectsInactive.Include);
+        if (hud == null) return false;
+        LoadAssets();
+        BuildAugmentPanel(hud.gameObject);
+        EditorSceneManager.MarkSceneDirty(hud.gameObject.scene);
+        return true;
+    }
 
     private static void BuildAugmentPanel(GameObject canvasObject)
     {

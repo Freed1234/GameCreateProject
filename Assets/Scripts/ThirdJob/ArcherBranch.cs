@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
@@ -31,22 +31,32 @@ public static class JobTierUtil
     public static float StrDamagePerPoint = 2f;
     // 그림자 궁수 패시브(암살자의 눈): 치명타 확률 / 표식 붙은 적 추가 확률 / 치명타 배율
     public static float CritChance = 0.2f, CritChanceMarked = 0.2f, CritMultiplier = 2f;
+    public static event System.Action Crit; // 치명타가 터지면 (장비 세트용)
 
-    // 갈래별 피해: 그림자 = 힘 비례 (+ 치명타 패시브) / 폭풍 = 스킬 피해력 비례 (기존 SKL)
-    public static int Damage(int baseDamage, ArcherBranch branch, EnemyHealth target = null)
+    // 갈래별 피해 (3차부터 계수 적용)
+    //   폭풍 = AP 계수 : 기본 피해 × (1 + 스킬 피해력 보너스 × 계수)
+    //   그림자 = AD 계수 : 기본 피해 × (1 + 힘 보너스 × 계수)  (+ 치명타 패시브)
+    //   계수(ratio)는 스킬마다 Inspector "Stat Ratio" (1 = 스탯 보너스 그대로, 2 = 두 배)
+    public static int Damage(int baseDamage, ArcherBranch branch, EnemyHealth target = null, float ratio = 1f)
     {
-        if (branch == ArcherBranch.Storm)
-            return SkillModifiers.Damage(baseDamage);
-
         PlayerStats stats = PlayerStats.Instance;
+        if (branch == ArcherBranch.Storm)
+        {
+            float ap = stats != null ? stats.SkillDamageBonus : 0f;
+            return Mathf.Max(1, Mathf.RoundToInt(baseDamage * SkillModifiers.DamageMultiplier * (1f + ap * ratio)));
+        }
+
         float str = stats != null ? stats.Get("STR") : 0;
-        float value = baseDamage * SkillModifiers.DamageMultiplier * (1f + str * StrDamagePerPoint / 100f);
+        float value = baseDamage * SkillModifiers.DamageMultiplier * (1f + str * StrDamagePerPoint / 100f * ratio);
 
         if (JobTierSystem.Instance != null && JobTierSystem.Instance.Branch == ArcherBranch.Shadow)
         {
             float chance = CritChance + (target != null && ShadowMark.Has(target) ? CritChanceMarked : 0f);
             if (Random.value < chance)
+            {
                 value *= CritMultiplier;
+                Crit?.Invoke();
+            }
         }
         return Mathf.Max(1, Mathf.RoundToInt(value));
     }
@@ -54,7 +64,7 @@ public static class JobTierUtil
     // 보스인지 (Boss 폴더를 지워도 에러 없도록 이름으로 확인)
     public static bool IsBoss(EnemyHealth enemy)
     {
-        return enemy != null && enemy.GetComponent("BossController") != null;
+        return enemy != null && (enemy.GetComponent("BossController") != null || enemy.GetComponent("BossHitProxy") != null);
     }
 
     public static void Hit(EnemyHealth enemy, int damage)
@@ -112,16 +122,15 @@ public static class JobTierUtil
         push.Begin(velocity, seconds);
     }
 
-    // 적을 한 지점으로 끌어당김 (회오리)
+    // 적을 한 지점으로 빨아들임 (회오리). 빨려드는 동안 적은 스스로 못 걸음 → 플레이어 쪽으로 빠져나가지 못함
     public static void Pull(EnemyHealth enemy, Vector2 center, float speed)
     {
-        if (enemy == null || IsBoss(enemy))
+        if (enemy == null || enemy.IsDead || IsBoss(enemy))
             return;
-        Vector2 pos = enemy.transform.position;
-        Vector2 to = Vector2.MoveTowards(pos, center, speed * Time.deltaTime);
-        Rigidbody2D body = enemy.GetComponent<Rigidbody2D>();
-        if (body != null) body.position = to;
-        enemy.transform.position = to;
+        EnemySuction s = enemy.GetComponent<EnemySuction>();
+        if (s == null)
+            s = enemy.gameObject.AddComponent<EnemySuction>();
+        s.Refresh(center, speed);
     }
 
     // ───────── 대쉬 (벽 판정 포함) ─────────
@@ -322,14 +331,73 @@ public class EnemyPush : MonoBehaviour
     }
 }
 
+// 회오리에 빨려드는 중 (EnemyMovement를 잠깐 끔). 회오리가 매 프레임 Refresh → 끊기면 다시 걸어감
+public class EnemySuction : MonoBehaviour
+{
+    private const float Linger = 0.12f;      // Refresh가 끊긴 뒤 풀려나기까지
+    private const float CoreRadius = 0.45f;  // 가운데에서는 한 점에 겹치지 않고 빙글빙글 돎
+    private const float SwirlSpeed = 2.2f;
+
+    private EnemyMovement movement;
+    private Rigidbody2D body;
+    private Vector2 center;
+    private float speed, remaining;
+
+    public void Refresh(Vector2 c, float s)
+    {
+        if (movement == null) movement = GetComponent<EnemyMovement>();
+        if (body == null) body = GetComponent<Rigidbody2D>();
+        center = c;
+        speed = s;
+        remaining = Linger;
+        if (movement != null) movement.enabled = false;
+        enabled = true;
+    }
+
+    private void Update()
+    {
+        float dt = Time.deltaTime;
+        Vector2 pos = transform.position;
+        Vector2 to = center - pos;
+        float d = to.magnitude;
+        if (d > 0.001f)
+        {
+            Vector2 dir = to / d;
+            Vector2 side = new Vector2(-dir.y, dir.x);
+            float inward = d > CoreRadius ? speed * (1f + 1.2f / Mathf.Max(0.6f, d)) : 0f; // 가까울수록 더 세게
+            pos += (dir * Mathf.Min(inward * dt, Mathf.Max(0f, d - CoreRadius)) + side * SwirlSpeed * dt);
+        }
+        if (body != null) { body.linearVelocity = Vector2.zero; body.position = pos; }
+        transform.position = pos;
+
+        remaining -= dt;
+        if (remaining <= 0f)
+        {
+            EnemyPush push = GetComponent<EnemyPush>();
+            if (movement != null && GetComponent<SkillStun>() == null && (push == null || !push.enabled)) movement.enabled = true;
+            enabled = false;
+        }
+    }
+}
+
 // 그림자 궁수의 저주 표식 (보라색 고리). 일정 시간 뒤 사라짐.
 public class ShadowMark : MonoBehaviour
 {
+    // 3차 그림자 패시브(ShadowMarkPassive)가 켜져 있을 때: 표식 붙은 적이 죽으면 주변으로 표식이 퍼짐 (라이즈 E 느낌)
+    public static bool SpreadOnDeath;
+    public static float DeathSpreadRadius = 2.5f;
+    public static int DeathSpreadCount = 3;
+    public static float DeathSpreadSeconds = 6f;
+
     private float remaining;
+    private bool removedByCode; // 터뜨림/시간 끝 → 퍼지지 않음
+    private EnemyHealth owner;
     private SpriteRenderer ring;
     private SpriteRenderer icon;
     private Transform iconRoot;
     private float age;
+    private Sprite[] markFrames;
+    private float markScale = 1f;
 
     public static void Apply(EnemyHealth enemy, float seconds)
     {
@@ -366,7 +434,7 @@ public class ShadowMark : MonoBehaviour
     public static void Consume(EnemyHealth enemy)
     {
         ShadowMark mark = enemy != null ? enemy.GetComponent<ShadowMark>() : null;
-        if (mark != null) Destroy(mark);
+        if (mark != null) { mark.removedByCode = true; Destroy(mark); }
     }
 
     private void Awake()
@@ -390,6 +458,14 @@ public class ShadowMark : MonoBehaviour
         icon.sprite = SkillUtil.CircleSprite();
         icon.color = JobTierUtil.ShadowColor;
         icon.sortingOrder = 59;
+        markFrames = SkillFx.Frames("legion_mark"); // 표식 그림이 있으면 그걸로
+        if (markFrames != null)
+        {
+            iconRoot.localRotation = Quaternion.identity;
+            icon.sprite = markFrames[0];
+            icon.color = Color.white;
+            markScale = 0.75f / Mathf.Max(0.01f, markFrames[0].bounds.size.y);
+        }
         SkillFx.Burst(transform.position, 0.2f, 1.2f, JobTierUtil.ShadowColor, 0.2f, true);
     }
 
@@ -408,19 +484,53 @@ public class ShadowMark : MonoBehaviour
         {
             // 처음엔 크게 나타났다가 작아지고, 위아래로 둥실
             float pop = 1f + Mathf.Max(0f, 0.25f - age) * 4f;
-            iconRoot.localScale = new Vector3(0.28f, 0.28f, 1f) * pop;
             iconRoot.localPosition = new Vector3(0f, 0.75f + Mathf.Sin(age * 5f) * 0.06f, 0f);
-            Color c = JobTierUtil.ShadowColor;
+            Color c = markFrames != null ? Color.white : JobTierUtil.ShadowColor;
             c.a = remaining < 1f ? Mathf.Clamp01(remaining) * pulse : 1f; // 끝나기 1초 전부터 깜빡임
             icon.color = c;
+            if (markFrames != null && markFrames.Length >= 6)
+            {
+                // 표식 그림: 0~2 나타남 → 3~5 반짝이며 반복
+                int f = age < 0.3f ? Mathf.Min(2, Mathf.FloorToInt(age / 0.3f * 3f)) : 3 + Mathf.FloorToInt((age - 0.3f) * 6f) % 3;
+                icon.sprite = markFrames[f];
+                iconRoot.localScale = new Vector3(markScale, markScale, 1f);
+            }
+            else iconRoot.localScale = new Vector3(0.28f, 0.28f, 1f) * pop;
         }
-        if (remaining <= 0f) Destroy(this);
+        if (remaining <= 0f) { removedByCode = true; Destroy(this); }
     }
 
     private void OnDestroy()
     {
         if (ring != null) Destroy(ring.gameObject);
         if (iconRoot != null) Destroy(iconRoot.gameObject);
+        if (!removedByCode && SpreadOnDeath) SpreadFromDeath();
+    }
+
+    // 적이 죽어서 표식이 사라질 때만 (체력 0 확인) → 가까운 적 몇 마리에게 표식이 옮겨붙음
+    private void SpreadFromDeath()
+    {
+        if (owner == null) owner = GetComponent<EnemyHealth>();
+        if (owner == null || !DamageTracker.TryReadHp(owner, out int hp) || hp > 0) return; // 씬 정리 등은 무시
+        Vector2 center = transform.position;
+        List<EnemyHealth> all = SkillUtil.EnemiesNow(SkillUtil.EnemyContainer(null));
+        float maxSqr = DeathSpreadRadius * DeathSpreadRadius;
+        for (int n = 0; n < DeathSpreadCount; n++)
+        {
+            EnemyHealth best = null; float bestD = maxSqr;
+            for (int i = 0; i < all.Count; i++)
+            {
+                EnemyHealth e = all[i];
+                if (e == null || e == owner || !e.isActiveAndEnabled || Has(e)) continue;
+                if (DamageTracker.TryReadHp(e, out int ehp) && ehp <= 0) continue;
+                float d = ((Vector2)e.transform.position - center).sqrMagnitude;
+                if (d <= bestD) { bestD = d; best = e; }
+            }
+            if (best == null) break;
+            Apply(best, DeathSpreadSeconds);
+            JobTierUtil.FlashLine(center, best.transform.position, JobTierUtil.ShadowColor, 0.07f, 0.3f, true, 0.15f);
+        }
+        SkillFx.Burst(center, 0.3f, DeathSpreadRadius * 1.2f, JobTierUtil.ShadowColor, 0.3f, true);
     }
 }
 

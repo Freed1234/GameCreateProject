@@ -29,6 +29,8 @@ public class PlayerStats : MonoBehaviour
     public static PlayerStats Instance { get; private set; }
 
     [SerializeField, Min(0)] private int pointsPerLevel = 3;
+    [Tooltip("켜면 스탯마다 최대치 없이 무한으로 찍을 수 있음 (레벨도 무한이라서). 끄면 각 스탯의 Max Value까지만")]
+    [SerializeField] private bool unlimitedStats = true;
     [SerializeField, Min(0)] private int startingPoints = 0;
 
     [Header("스킬에 바로 적용되는 스탯 (SKL, CDR)")]
@@ -38,6 +40,10 @@ public class PlayerStats : MonoBehaviour
     [SerializeField, Min(0f)] private float cooldownPerPoint = 1f;
     [Tooltip("쿨타임 감소 최대치 %")]
     [SerializeField, Range(0f, 90f)] private float maxCooldownReduction = 50f;
+
+    [Header("[임시] 스탯을 실제 게임 수치에 적용")]
+    [Tooltip("켜면 실행할 때 StatEffects가 자동으로 붙어서 힘=공격력, 체력=최대HP, 스피드=이동속도, 경험치=경험치량에 적용됩니다.\n끄면 스탯 창에서 포인트만 찍히고 게임 수치는 그대로입니다.")]
+    [SerializeField] private bool applyStatEffects = true;
 
     [SerializeField]
     private StatDefinition[] stats = DefaultStats();
@@ -107,6 +113,18 @@ public class PlayerStats : MonoBehaviour
 
     public int AvailablePoints => Mathf.Max(0, TotalPoints - spent);
 
+    // 씬에 PlayerStats가 없으면 Player에 자동으로 붙입니다 (스탯 창이 비지 않게).
+    // 포인트와 찍은 숫자만 기억하고, 게임 수치(공격력·체력 등)는 바꾸지 않습니다.
+    public static PlayerStats Ensure()
+    {
+        if (Instance != null) return Instance;
+        PlayerHealth player = GameSession.Instance != null ? GameSession.Instance.Player : null;
+        if (player == null) player = FindAnyObjectByType<PlayerHealth>();
+        if (player == null) return null;
+        PlayerStats found = player.GetComponent<PlayerStats>();
+        return found != null ? found : player.gameObject.AddComponent<PlayerStats>();
+    }
+
     private void Awake()
     {
         if (Instance != null && Instance != this)
@@ -117,6 +135,18 @@ public class PlayerStats : MonoBehaviour
         }
         Instance = this;
         invested = new int[Count];
+        // 아이콘이 비어 있으면 도트 UI 룬 그림 사용 (게임 씬 HUD의 PixelUISprites에 들어 있음)
+        for (int i = 0; i < Count; i++)
+        {
+            StatDefinition def = GetDefinition(i);
+            if (def != null && def.icon == null) def.icon = PixelUISprites.Rune(def.id);
+        }
+    }
+
+    private void Start()
+    {
+        if (applyStatEffects && GetComponent<StatEffects>() == null)
+            gameObject.AddComponent<StatEffects>();
     }
 
     private void OnDestroy()
@@ -164,7 +194,7 @@ public class PlayerStats : MonoBehaviour
     public bool CanAddPoint(int index)
     {
         return isActiveAndEnabled && index >= 0 && index < Count
-            && AvailablePoints > 0 && GetValue(index) < stats[index].maxValue;
+            && AvailablePoints > 0 && (unlimitedStats || GetValue(index) < stats[index].maxValue);
     }
 
     public bool AddPoint(int index) => AddPoints(index, 1);
@@ -173,7 +203,7 @@ public class PlayerStats : MonoBehaviour
     public bool CanAddPoints(int index, int amount)
     {
         return amount > 0 && isActiveAndEnabled && index >= 0 && index < Count
-            && AvailablePoints >= amount && GetValue(index) + amount <= stats[index].maxValue;
+            && AvailablePoints >= amount && (unlimitedStats || GetValue(index) + amount <= stats[index].maxValue);
     }
 
     public bool AddPoints(int index, int amount)

@@ -1,16 +1,19 @@
-using System.Collections;
+﻿using System.Collections;
 using UnityEngine;
 
-// [2차 Z] 부채꼴 연사 (임시, 메르세데스 듀얼샷 + 애쉬 W 느낌)
-// 조금 큰 관통 화살을 한 발씩 따다다닥 쏘면서, 부채꼴로 쓸어가며 퍼지게 발사.
-// 방향은 발동 순간 다수 타격 우선 (옵션을 끄면 최근접).
+// [2차 Z] 부채꼴 일제 사격 (애쉬 W 느낌)
+// 가장 가까운 적 방향으로 화살 여러 발을 부채꼴로 한 번에 발사. (없으면 마지막 이동 방향)
+// Inspector에서 "한 발씩 쓸기" 방식으로도 바꿀 수 있음.
 [DisallowMultipleComponent]
 public class ArcherVolleySkill : ArcherSkillBase, ISecondJobSkill
 {
+    [Tooltip("켜면 적이 많이 맞는 방향을 고름 / 끄면 가장 가까운 적")]
     [SerializeField] private bool preferMultipleTargets = true;
-    private const float HitRadius = .28f;
-    [Header("부채꼴 연사 (한 발씩)")]
-    [SerializeField, Range(1, 30)] private int arrowCount = 12;
+    private const float HitRadius = 0.28f;
+    [Header("부채꼴 사격")]
+    [Tooltip("켜면 한 번에 부채꼴 발사 (애쉬 W) / 끄면 한 발씩 쓸면서 발사 (예전 방식)")]
+    [SerializeField] private bool fireAllAtOnce = true;
+    [SerializeField, Range(1, 30)] private int arrowCount = 9;
     [Tooltip("부채꼴 전체 각도")]
     [SerializeField, Range(0f, 120f)] private float sweepAngle = 50f;
     [Tooltip("화살 사이 간격(초). 작을수록 빠르게 따다다닥")]
@@ -28,12 +31,9 @@ public class ArcherVolleySkill : ArcherSkillBase, ISecondJobSkill
     [SerializeField, Range(0f, 1f)] private float shotVolume = 0.5f;
     private AudioSource shotSource;
     private bool firing;
-    private Sprite volleyArrow;
-    private ArcherSkillFrames sweepFx;
 
     private void Awake()
     {
-        volleyArrow = Resources.Load<Sprite>("ArcherFx/VolleyArrow");
         shotSource = gameObject.AddComponent<AudioSource>();
         shotSource.playOnAwake = false;
         shotSource.loop = false;
@@ -49,12 +49,39 @@ public class ArcherVolleySkill : ArcherSkillBase, ISecondJobSkill
     protected override bool Cast()
     {
         if (firing || OwnerDead) return false;
-        firing = true;
+        // 방향: 발동 순간 한 번 정함 (여러 적 우선 = 팀장님 조준)
         Vector2 aim = preferMultipleTargets
             ? SkillTargeting.Volley(Enemies, Origin, aimRange, range, HitRadius, arrowCount, sweepAngle, LastMoveDirection).Aim
             : AimDirection();
-        StartCoroutine(Sweep(aim));
+        if (fireAllAtOnce)
+        {
+            FireFan(aim);
+            GetComponentInParent<PlayerAttackVisual>()?.PlayAttack(aim);
+            PlayShot();
+        }
+        else
+        {
+            firing = true;
+            StartCoroutine(Sweep(aim));
+        }
         return true;
+    }
+
+    // 한 번에 부채꼴로
+    private void FireFan(Vector2 aim)
+    {
+        for (int i = 0; i < arrowCount; i++)
+        {
+            float t = arrowCount == 1 ? 0.5f : i / (arrowCount - 1f);
+            float angle = Mathf.Lerp(-sweepAngle * 0.5f, sweepAngle * 0.5f, t);
+            SkillProjectile.Spawn(arrowSprite, arrowColor, Origin, SkillUtil.Rotate(aim, angle),
+                speed, range, SkillModifiers.Damage(damage), 0.28f, true, false, Enemies, arrowScale);
+        }
+        // 발사 빛: 그림의 왼쪽 끝(부채꼴 꼭짓점)이 플레이어 앞에 오도록 (그림 없으면 예전 원)
+        float flashH = 2.4f, flashW = flashH * 71f / 91f;
+        if (!SkillFx.Anim("volley_flash", Origin + aim * (flashW * 0.5f + 0.2f), flashH, 0.25f,
+                Mathf.Atan2(aim.y, aim.x) * Mathf.Rad2Deg, 62))
+            SkillFx.Burst(Origin, 0.3f, 1.6f, new Color(arrowColor.r, arrowColor.g, arrowColor.b, 0.6f), 0.2f, true);
     }
 
     // 왼쪽 끝 → 오른쪽 끝으로 한 발씩 (매 발 플레이어 현재 위치에서)
@@ -69,38 +96,25 @@ public class ArcherVolleySkill : ArcherSkillBase, ISecondJobSkill
             float t = arrowCount == 1 ? 0.5f : step / (arrowCount - 1f);
             float angle = Mathf.Lerp(-sweepAngle * 0.5f, sweepAngle * 0.5f, t);
 
-            if (sweepFx != null) Destroy(sweepFx.gameObject);
-            sweepFx = ArcherSkillFrames.Play("Z", Origin, SkillUtil.RotationFor(aim), arrowScale * 2f,
-                61, 0, 1, Mathf.Min(.045f, interval), transform);
-            var arrow = SkillProjectile.Spawn(volleyArrow, Color.white, Origin, SkillUtil.Rotate(aim, angle),
-                speed, range, SkillModifiers.Damage(damage), HitRadius, true, false, Enemies, arrowScale);
-            // The sprite pivot is between the two shoulders of the arrowhead.
-            Vector3 visualScale = arrow.transform.localScale;
-            visualScale.y = 2f * HitRadius * volleyArrow.pixelsPerUnit / volleyArrow.rect.height;
-            arrow.transform.localScale = visualScale;
-            arrow.OnHit = ShowHit;
+            SkillProjectile.Spawn(arrowSprite, arrowColor, Origin, SkillUtil.Rotate(aim, angle),
+                speed, range, SkillModifiers.Damage(damage), 0.28f, true, false, Enemies, arrowScale);
             GetComponentInParent<PlayerAttackVisual>()?.PlayAttack(SkillUtil.Rotate(aim, angle));
-            if (shotSound != null)
-            {
-                FindAnyObjectByType<AudioVolumeController>()?.RegisterSource(shotSource);
-                shotSource.PlayOneShot(shotSound, shotVolume);
-            }
+            PlayShot();
             yield return new WaitForSeconds(Mathf.Max(0.01f, interval));
         }
-        if (sweepFx != null) Destroy(sweepFx.gameObject);
         firing = false;
     }
 
-    private static void ShowHit(SkillProjectile projectile, Vector2 point, EnemyHealth enemy)
+    private void PlayShot()
     {
-        ArcherSkillFrames.Play("Z", point, SkillUtil.RotationFor(projectile.Direction),
-            .65f, 62, 0, 1, .06f);
+        if (shotSound == null || shotSource == null) return;
+        FindAnyObjectByType<AudioVolumeController>()?.RegisterSource(shotSource);
+        shotSource.PlayOneShot(shotSound, shotVolume);
     }
 
     protected override void OnDisable()
     {
         base.OnDisable();
-        if (sweepFx != null) Destroy(sweepFx.gameObject);
         firing = false;
         if (shotSource != null) shotSource.Stop();
     }

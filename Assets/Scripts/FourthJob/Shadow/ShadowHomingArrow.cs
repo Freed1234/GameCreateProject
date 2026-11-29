@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -67,6 +67,7 @@ public class ShadowHomingArrow : FourthJobSkill
                 {
                     hit.Add(e);
                     JobTierUtil.Hit(e, Dmg(damage, e));
+                    PlayImpact(0.08f);
                     SkillFx.Burst(ep, 0.4f, 1.8f, new Color(0.95f, 0.85f, 1f, 0.9f), 0.25f, true);
                     SkillFx.Burst(ep, 0.3f, 1.2f, new Color(0.35f, 0.08f, 0.5f, 0.7f), 0.3f);
                     continue;
@@ -108,6 +109,13 @@ public class ShadowHomingArrow : FourthJobSkill
             arrow.transform.localScale = Vector3.one * 1.8f;
         }
         arrowRenderer.sprite = arrowSprite != null ? arrowSprite : SkillUtil.ArrowSprite();
+        arrow.transform.localScale = Vector3.one * SkillUtil.ArrowScale(arrowRenderer.sprite, 1.8f);
+        Sprite[] hf = SkillFx.Frames("homing_arrow"); // 보라 추적 화살 그림
+        if (hf != null)
+        {
+            if (arrow.GetComponent<SkillFxLoop>() == null) arrow.AddComponent<SkillFxLoop>().Set("homing_arrow", 12f, arrowRenderer);
+            arrow.transform.localScale = Vector3.one * SkillUtil.ArrowScale(hf[0], 2.2f);
+        }
         arrowRenderer.color = new Color(0.9f, 0.7f, 1f);
         if (trail == null)
         {

@@ -68,6 +68,15 @@ public class GameHUD : MonoBehaviour
 
     private void Start()
     {
+        PlayerStats.Ensure(); // 처음부터 스탯 포인트 표시(STAT +N)가 되도록
+        PlayerDefense.Ensure(); // 방어력 (방어구가 올려 줌)
+        HudOptions.Ensure(gameObject); // 설정의 경험치바 위치 (아래/위)
+        PlayerEquipment.Ensure(); // 방어구 (등급·합성·자동 장착)
+        InventoryUI.Ensure(this, killText, pauseButton); // 가방 버튼 (킬 수 왼쪽) + 가방 창
+        ShrineSystem.Ensure(this, killText != null ? killText.font : null); // 3·4차 전직 신전 (5분 / 10분)
+        KnightJobSystem.Ensure(); // 기사 1~4차
+        DashDustFx.Ensure(); // 대쉬 먼지 이펙트
+        AugmentSkin.Ensure(); // 증강 선택 화면 꾸미기
         if (levelUpText != null)
         {
             levelUpBasePos = levelUpText.rectTransform.anchoredPosition;
@@ -138,6 +147,8 @@ public class GameHUD : MonoBehaviour
             return; // 키 설정에서 키를 기다리는 중
         if (UIKeyInput.EscapeDown)
         {
+            if (StatAllocPopup.UsesEscape || InventoryUI.UsesEscape || ShrineSystem.UsesEscape)
+                return; // 스탯 작은 칸 / 가방 창이 Esc를 먼저 씀
             switch (current)
             {
                 case View.None: Open(View.Pause); break;
@@ -217,7 +228,7 @@ public class GameHUD : MonoBehaviour
             if (characterHint == null) return;
             string text = characterHint.text;
             int dot = text.IndexOf('·');
-            hintRest = "";
+            hintRest = dot >= 0 ? "   " + text.Substring(dot) : "";
         }
         string key = KeyBindings.Pretty(KeyBindings.Get(GameAction.Character));
         characterHint.text = (toggleMode ? $"Press [{key}] to close" : $"Hold [{key}]") + hintRest;
@@ -251,8 +262,9 @@ public class GameHUD : MonoBehaviour
         if (progression != null)
         {
             float required = Mathf.Max(1, progression.RequiredExperience);
+            // EXP 스탯으로 모인 소수점 경험치도 같이 (레벨업해도 남은 만큼 바로 보임)
             if (expFill != null)
-                expFill.fillAmount = Mathf.Clamp01(progression.Experience / required);
+                expFill.fillAmount = Mathf.Clamp01((progression.Experience + StatEffects.PendingExp) / required);
 
             if (progression.Level != shownLevel)
             {
@@ -265,7 +277,7 @@ public class GameHUD : MonoBehaviour
         }
 
         PlayerStats stats = PlayerStats.Instance;
-        int points = 0; // Stat investment is not enabled in this merge.
+        int points = stats != null ? stats.AvailablePoints : 0;
         if (points != shownPoints)
         {
             shownPoints = points;

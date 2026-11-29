@@ -55,8 +55,8 @@ public class SkillCutIn : MonoBehaviour
     [SerializeField] private Length[] lengths =
     {
         new Length { id = "storm_origin", seconds = 2f },
-        new Length { id = "storm_ascent", seconds = 1.5f },
-        new Length { id = "shadow_ascent", seconds = 1.6f },
+        new Length { id = "storm_ascent", seconds = 0.9f },  // 첫 번째 4차: 빠르게 (12장 → 1초에 약 13장)
+        new Length { id = "shadow_ascent", seconds = 1.0f }, // 첫 번째 4차: 빠르게 (13장 → 1초에 13장)
         new Length { id = "shadow_origin", seconds = 2f },
     };
     [Tooltip("장과 장 사이를 살짝 겹쳐서 부드럽게 (AI 그림의 깜빡임 줄임)")]
@@ -68,6 +68,12 @@ public class SkillCutIn : MonoBehaviour
 
     private static SkillCutIn instance;
     private static readonly Dictionary<string, Sprite[]> cache = new Dictionary<string, Sprite[]>();
+    private static readonly Dictionary<string, int> frameCounts = new Dictionary<string, int>(); // 장 수만 기억 (그림은 내려도)
+    private static readonly Dictionary<string, Sprite> icons = new Dictionary<string, Sprite>();
+    private static readonly HashSet<string> kept = new HashSet<string>(); // 계속 들고 있는 컷인 (쓸 때마다 다시 불러와서 끊기지 않게)
+    // 메모리 절약: 컷인 그림은 재생할 때만 올리고, 끝나면 내림 (평소 0MB, 재생 중 2~3초만)
+    public static bool ReleaseAfterPlay = true;
+    private string playingId;
 
     // 이름별 기본 색 (스피드 라인 / 어둠 색)
     private static readonly Dictionary<string, Color> tints = new Dictionary<string, Color>
@@ -122,33 +128,96 @@ public class SkillCutIn : MonoBehaviour
     // 이 컷인이 재생되는 시간(초). 그림이 없으면 0
     public static float Duration(string id)
     {
-        Sprite[] loaded = Load(id);
-        if (loaded == null)
-            return 0f;
+        int count;
+        if (!frameCounts.TryGetValue(id ?? "", out count))
+        {
+            Sprite[] loaded = Load(id);
+            if (loaded == null) return 0f;
+            count = loaded.Length;
+        }
         SkillCutIn c = Ensure();
-        if (loaded.Length <= 1)
+        if (count <= 1)
             return c.enterTime + c.holdTime + c.exitTime;
         if (c.lengths != null)
             foreach (Length l in c.lengths)
                 if (l != null && l.id == id && l.seconds > 0f)
                     return l.seconds;
-        return loaded.Length / c.frameRate;
+        return count / c.frameRate;
     }
 
     // 컷인에서 아이콘으로 쓸 정사각형 그림 (캐릭터 얼굴 쪽을 잘라냄)
     public static Sprite Icon(string id, float frame = 0.45f)
     {
+        if (string.IsNullOrEmpty(id)) return null;
+        if (icons.TryGetValue(id, out Sprite cached) && cached != null) return cached;
+        bool wasLoaded = cache.ContainsKey(id);
         Sprite[] loaded = Load(id);
         if (loaded == null) return null;
         Texture2D tex = loaded[Mathf.Clamp(Mathf.RoundToInt((loaded.Length - 1) * frame), 0, loaded.Length - 1)].texture;
-        float size = tex.height * 0.62f;
-        float x = Mathf.Clamp(tex.width * 0.74f - size * 0.5f, 0f, tex.width - size);
-        float y = Mathf.Clamp(tex.height * 0.58f - size * 0.5f, 0f, tex.height - size);
-        return Sprite.Create(tex, new Rect(x, y, size, size), new Vector2(0.5f, 0.5f), 100f);
+        int size = Mathf.RoundToInt(tex.height * 0.62f) / 4 * 4; // 4의 배수 (압축 그림도 복사 가능하게)
+        int x = Mathf.Clamp(Mathf.RoundToInt(tex.width * 0.74f - size * 0.5f), 0, tex.width - size) / 4 * 4;
+        int y = Mathf.Clamp(Mathf.RoundToInt(tex.height * 0.58f - size * 0.5f), 0, tex.height - size) / 4 * 4;
+        Sprite icon;
+        if (SystemInfo.copyTextureSupport != UnityEngine.Rendering.CopyTextureSupport.None)
+        {
+            // 얼굴 부분만 작은 그림으로 복사 → 컷인 원본은 내려도 아이콘은 남음
+            var small = new Texture2D(size, size, tex.format, false);
+            small.filterMode = tex.filterMode;
+            Graphics.CopyTexture(tex, 0, 0, x, y, size, size, small, 0, 0, 0, 0);
+            icon = Sprite.Create(small, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+        }
+        else
+        {
+            icon = Sprite.Create(tex, new Rect(x, y, size, size), new Vector2(0.5f, 0.5f), 100f);
+            icons[id] = icon;
+            return icon; // 복사를 못 하는 기기: 원본을 계속 씀 (내리지 않음)
+        }
+        icons[id] = icon;
+        if (!wasLoaded && ReleaseAfterPlay) Release(id);
+        return icon;
+    }
+
+    // 컷인 그림을 메모리에서 내림 (다음 재생 때 다시 불러옴)
+    public static void Release(string id)
+    {
+        if (string.IsNullOrEmpty(id) || kept.Contains(id) || !cache.TryGetValue(id, out Sprite[] s)) return;
+        if (icons.TryGetValue(id, out Sprite ic) && ic != null && s != null)
+            foreach (Sprite f in s) if (f != null && ic.texture == f.texture) return; // 아이콘이 원본을 쓰는 중
+        cache.Remove(id);
+        if (s == null) return;
+        // 화면에 아직 걸려 있는 그림이면 먼저 떼어 냄 (지운 그림을 그리려다 오류 나는 것 방지)
+        if (instance != null)
+        {
+            if (instance.art != null && System.Array.IndexOf(s, instance.art.sprite) >= 0) instance.art.sprite = null;
+            if (instance.artNext != null && System.Array.IndexOf(s, instance.artNext.sprite) >= 0) instance.artNext.sprite = null;
+        }
+        foreach (Sprite f in s)
+        {
+            if (f == null) continue;
+            Texture2D t = f.texture;
+            Object.Destroy(f);
+            if (t != null) Resources.UnloadAsset(t);
+        }
     }
 
     // 미리 불러 두기 (첫 재생 때 끊김 방지). 스킬이 생길 때 호출하면 좋음.
     public static void Preload(string id) => Load(id);
+
+    // 지금 가진 스킬의 컷인: 미리 불러 두고 재생이 끝나도 내리지 않음 (4차 스킬처럼 자주 쓰는 것)
+    // 쓸 때마다 디스크에서 다시 읽으면 그 순간 게임이 멈칫하고 컷인 앞부분이 잘림
+    public static void Keep(string id)
+    {
+        if (string.IsNullOrEmpty(id)) return;
+        kept.Add(id);
+        Load(id);
+    }
+
+    // 스킬이 사라지면 다시 내릴 수 있게
+    public static void Unkeep(string id)
+    {
+        if (string.IsNullOrEmpty(id) || !kept.Remove(id)) return;
+        if (ReleaseAfterPlay && (instance == null || instance.playingId != id)) Release(id);
+    }
 
     private static Sprite[] Load(string id)
     {
@@ -177,6 +246,7 @@ public class SkillCutIn : MonoBehaviour
             s[i].name = tex.name;
         }
         cache[id] = s;
+        frameCounts[id] = s.Length;
         return s;
     }
 
@@ -301,6 +371,8 @@ public class SkillCutIn : MonoBehaviour
                 if (l != null && l.id == id && l.seconds > 0f)
                     rate = sprites.Length / l.seconds;
         tint = c;
+        if (playingId != null && playingId != id && ReleaseAfterPlay) Release(playingId); // 앞 컷인이 끝나기 전에 새 컷인
+        playingId = id;
         frames = sprites;
         art.sprite = sprites[0];
         hold = holdTime;
@@ -328,7 +400,9 @@ public class SkillCutIn : MonoBehaviour
         if (time < 0f)
             return;
 
-        float dt = Time.unscaledDeltaTime;
+        // 실제 시간대로 진행 (예전엔 한 번에 1/30초까지만 → 컴퓨터가 30fps 밑으로 떨어지면 컷인이 느려졌음)
+        // 아주 긴 멈춤(창 전환 등)만 0.1초로 자름
+        float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
         time += dt;
         for (int i = 0; i < lines.Count; i++)
         {
@@ -344,6 +418,11 @@ public class SkillCutIn : MonoBehaviour
         {
             time = -1f;
             canvas.gameObject.SetActive(false);
+            frames = null;
+            art.sprite = null;
+            artNext.sprite = null;
+            if (ReleaseAfterPlay && playingId != null) Release(playingId); // 메모리에서 내림
+            playingId = null;
             return;
         }
         Apply();

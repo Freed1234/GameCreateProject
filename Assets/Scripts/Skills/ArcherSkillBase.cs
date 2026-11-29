@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 // 키를 누르면 쿨타임마다 한 번 발동하는 스킬의 공통 부분.
 // ISkillCooldown을 구현하므로 하단 스킬 칸에 자동으로 표시됩니다.
@@ -15,6 +15,15 @@ public abstract class ArcherSkillBase : MonoBehaviour, ISkillCooldown
     [Tooltip("적을 자동 조준하는 거리")]
     [SerializeField, Min(0.5f)] protected float aimRange = 10f;
 
+    [Header("사운드 (비워두면 소리 없음)")]
+    [Tooltip("스킬을 쓰는 순간 나는 소리")]
+    [SerializeField] protected AudioClip castSound;
+    [SerializeField, Range(0f, 1f)] protected float castVolume = 0.8f;
+    [Tooltip("맞거나 터질 때 나는 소리 (스킬마다 쓰는 곳이 다름)")]
+    [SerializeField] protected AudioClip hitSound;
+    [SerializeField, Range(0f, 1f)] protected float hitVolume = 0.6f;
+
+    [Tooltip("하단 스킬 칸 아이콘 (팀장님 Ver 1.0)")]
     [SerializeField] private Sprite skillIcon;
     public Sprite SkillIcon => skillIcon;
 
@@ -40,7 +49,7 @@ public abstract class ArcherSkillBase : MonoBehaviour, ISkillCooldown
 
         if (Time.timeScale <= 0f || Time.time < nextCastTime)
             return;
-        if (!KeyBindings.SkillDown(key))
+        if (!KeyBindings.SkillDown(key)) // 설정에서 바꾼 키로 (팀장님 키 방식)
             return;
         // Ctrl+X / Ctrl+C 는 4차 스킬용이라 일반 스킬은 나가지 않음
         if (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl))
@@ -51,11 +60,39 @@ public abstract class ArcherSkillBase : MonoBehaviour, ISkillCooldown
     private void CastAndStartCooldown()
     {
         if (Cast())
+        {
             nextCastTime = Time.time + SkillModifiers.Cooldown(cooldown);
+            SkillSound.Play(castSound, castVolume);
+            NotifyCast(this);
+        }
+    }
+
+    // 게임 중에 코드로 붙인 스킬의 키·쿨타임을 정하고, 화살 그림·소리 등은 다른 스킬(like)에서 가져옴
+    public void Setup(KeyCode newKey, float newCooldown, ArcherSkillBase like, Sprite icon = null)
+    {
+        key = newKey;
+        cooldown = Mathf.Max(0.05f, newCooldown);
+        skillIcon = icon; // 하단 스킬 칸 아이콘
+        if (like == null) return;
+        enemyContainer = like.enemyContainer;
+        arrowSprite = like.arrowSprite;
+        arrowColor = like.arrowColor;
+        aimRange = like.aimRange;
+        castSound = like.castSound;
+        castVolume = like.castVolume;
+        hitSound = like.hitSound;
+        hitVolume = like.hitVolume;
     }
 
     // 발동에 성공하면 true (쿨타임 시작)
     protected abstract bool Cast();
+
+    // 스킬이 나갈 때 알림 (예: 바람 정령이 같이 움직임). 받는 쪽이 없어도 됨
+    public static event System.Action<MonoBehaviour> SkillCast;
+    public static void NotifyCast(MonoBehaviour skill) => SkillCast?.Invoke(skill);
+
+    // 맞음/폭발 소리 (자식 스킬에서 원하는 순간에 호출)
+    protected void PlayHitSound() => SkillSound.Play(hitSound, hitVolume, 0.05f);
 
     // 가장 가까운 적 방향. 없으면 마지막 이동 방향.
     protected Vector2 AimDirection()

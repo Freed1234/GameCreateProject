@@ -22,7 +22,7 @@ public class JobSelectWindow : MonoBehaviour
     [SerializeField] private float framePixelsPerUnit = 5f;
 
     [Header("글자")]
-    [SerializeField] private string title = "1차 전직";
+    [SerializeField] private string title = "직업 선택";
     [SerializeField] private string warriorName = "전사";
     [SerializeField] private string archerName = "궁수";
 
@@ -40,8 +40,9 @@ public class JobSelectWindow : MonoBehaviour
     private Button confirm;
     private Image confirmArt;
     private Text confirmLabel, message;
-
+    private GameObject oldOverlay;
     private bool wasOpen;
+    private float nextOverlaySearch;
     private Font font;
 
     private static readonly Color Light = new Color(1f, 0.93f, 0.75f), Dim = new Color(0.62f, 0.62f, 0.62f);
@@ -50,6 +51,8 @@ public class JobSelectWindow : MonoBehaviour
     {
         progression = PlayerProgression.Instance != null ? PlayerProgression.Instance : FindAnyObjectByType<PlayerProgression>();
         if (progression == null) { enabled = false; return; }
+        warriorUnlocked = true; // 기사 완성 (Knight 폴더)
+        warriorName = "기사";
         Build();
         progression.Changed += Refresh;
         Refresh();
@@ -72,6 +75,16 @@ public class JobSelectWindow : MonoBehaviour
 
     private void LateUpdate()
     {
+        // 팀원 창의 옛날 선택 창은 계속 숨김 (이 창이 대신 뜸)
+        if (oldOverlay == null && Time.unscaledTime >= nextOverlaySearch)
+        {
+            nextOverlaySearch = Time.unscaledTime + 0.5f; // 찾는 건 가끔만
+            GameObject canvas = GameObject.Find("LevelAndJobCanvas");
+            Transform t = canvas != null ? canvas.transform.Find("JobSelectionOverlay") : null;
+            if (t != null) oldOverlay = t.gameObject;
+        }
+        if (oldOverlay != null && oldOverlay.activeSelf) oldOverlay.SetActive(false);
+
         if (root == null || !root.activeSelf) return;
         if (UIKeyInput.EscapeDown) progression.CloseJobSelection();
         else if (ConfirmDown() && selected != PlayerJob.None) Confirm();
@@ -87,15 +100,13 @@ public class JobSelectWindow : MonoBehaviour
         confirm.interactable = has;
         confirmArt.sprite = has || buttonDisabled == null ? buttonGreen : buttonDisabled;
         confirmLabel.color = has ? Color.white : Dim;
-        message.text = job == PlayerJob.Archer
-            ? "선택한 직업: 1차 궁수\n부채꼴 연사 · 화살비 · 크리스탈 애로우 · 회피 사격"
-            : has ? "선택한 직업: " + warriorName : "직업을 선택하세요.";
+        message.text = has ? "선택한 직업: " + (job == PlayerJob.Warrior ? warriorName : archerName) : "직업을 선택하세요.";
     }
 
     private void Confirm()
     {
         if (selected == PlayerJob.None) return;
-        progression.ConfirmJob(selected);
+        JobChoice.Confirm(progression, selected); // 기사도 전직되게
     }
 
     private static bool ConfirmDown()
@@ -158,13 +169,13 @@ public class JobSelectWindow : MonoBehaviour
 
         // 안내 글
         float below = artTop - artSize;
-        message = Label("Message", w, "직업을 선택하세요.", 21, new Color(0.88f, 0.8f, 0.65f), tc, tc, new Vector2(0f, below - 26f), new Vector2(artSize, 62f));
+        message = Label("Message", w, "직업을 선택하세요.", 24, new Color(0.88f, 0.8f, 0.65f), tc, tc, new Vector2(0f, below - 26f), new Vector2(artSize, 40f));
 
         // 확인 / 닫기
         Vector2 bs = new Vector2(230f, 66f);
-        confirm = MakeButton("Confirm", w, "확인", buttonGreen, new Vector2(-bs.x * 0.5f - 20f, below - 96f), bs, out confirmArt, out confirmLabel);
+        confirm = MakeButton("Confirm", w, "확인", buttonGreen, new Vector2(-bs.x * 0.5f - 20f, below - 76f), bs, out confirmArt, out confirmLabel);
         confirm.onClick.AddListener(Confirm);
-        Button close = MakeButton("Close", w, "닫기", buttonRed, new Vector2(bs.x * 0.5f + 20f, below - 96f), bs, out _, out _);
+        Button close = MakeButton("Close", w, "닫기", buttonRed, new Vector2(bs.x * 0.5f + 20f, below - 76f), bs, out _, out _);
         close.onClick.AddListener(progression.CloseJobSelection);
 
         root.SetActive(false);

@@ -31,7 +31,7 @@ public class StatPanelUI : MonoBehaviour
 
     private void Build()
     {
-        stats = PlayerStats.Instance;
+        stats = PlayerStats.Ensure();
         if (rowTemplate != null)
             rowTemplate.gameObject.SetActive(false);
         if (stats == null || rowTemplate == null || rowContainer == null)

@@ -18,9 +18,11 @@ public class FourthJobHUD : MonoBehaviour
         public Image border, icon, cover;
         public Text percent, keyLabel;
         public Image[] dots;
+        public bool skinned; // UI 스킨의 금빛 고리를 쓰는 칸
         public UITooltipTrigger tooltip;
         public SkillSlotUI anchor;
         public int lastPercent = -2, lastCharges = -1; // 글자를 바뀔 때만 갱신하려고 기억
+        public KeyCode lastKey = KeyCode.None;
     }
 
     private readonly List<Slot> slots = new List<Slot>();
@@ -65,9 +67,20 @@ public class FourthJobHUD : MonoBehaviour
             if (!on) continue;
 
             FourthJobSkill k = s.skill;
+            if (k.Key != s.lastKey) { s.lastKey = k.Key; s.keyLabel.text = k.KeyText; } // 키 설정에서 바뀐 키 반영
             bool ready = k.Charges > 0 && !k.Busy;
             float pulse = 0.6f + 0.4f * Mathf.Sin(Time.unscaledTime * 6f);
-            s.border.color = ready ? new Color(Gold.r, Gold.g, Gold.b, pulse) : new Color(0.45f, 0.45f, 0.5f, 0.9f);
+            if (s.skinned)
+            {
+                // 쓸 수 있으면 금빛 고리가 은은하게 숨 쉬듯, 충전 중이면 회색 고리
+                PixelUISprites px = PixelUISprites.Instance;
+                Sprite want = px == null ? null : ready ? px.ringReady : px.ringLocked;
+                if (want != null && s.border.sprite != want) s.border.sprite = want;
+                float glow = 0.85f + 0.15f * Mathf.Sin(Time.unscaledTime * 4f);
+                s.border.color = ready ? new Color(glow, glow, glow, 1f) : Color.white;
+            }
+            else
+                s.border.color = ready ? new Color(Gold.r, Gold.g, Gold.b, pulse) : new Color(0.45f, 0.45f, 0.5f, 0.9f);
             s.icon.color = ready ? Color.white : new Color(0.55f, 0.55f, 0.55f, 1f);
             s.keyLabel.color = ready ? Gold : new Color(0.8f, 0.8f, 0.8f);
 
@@ -117,7 +130,7 @@ public class FourthJobHUD : MonoBehaviour
 
             SkillSlotUI anchor = null;
             foreach (SkillSlotUI ui in FindObjectsByType<SkillSlotUI>(FindObjectsSortMode.None))
-                if (ui.DisplayKey == skill.Key.ToString()) { anchor = ui; break; }
+                if (ui.DisplayKey == skill.BoundKeyText) { anchor = ui; break; }
             if (anchor == null) continue; // 스킬 칸이 아직 없음 → 다음에 다시
 
             if (existing != null) slots.Remove(existing);
@@ -178,6 +191,8 @@ public class FourthJobHUD : MonoBehaviour
             s.dots[i].raycastTarget = false;
         }
 
+        ApplyRingSkin(s);
+
         // 클릭 + 툴팁 (아이콘이 클릭을 받음)
         s.icon.raycastTarget = true;
         Button button = iconRect.gameObject.AddComponent<Button>();
@@ -188,6 +203,53 @@ public class FourthJobHUD : MonoBehaviour
         button.onClick.AddListener(() => target.TryActivate());
         s.tooltip = iconRect.gameObject.AddComponent<UITooltipTrigger>();
         return s;
+    }
+
+    // UI 스킨이 있으면: 4차 칸 = 동그란 금빛 고리 (일반 스킬 칸과 같은 모양, 금색으로 4차 구분)
+    //   고리 가운데는 뚫려 있고, 아이콘·충전 덮개는 동그랗게
+    private static void ApplyRingSkin(Slot s)
+    {
+        PixelUISprites px = PixelUISprites.Instance; // 게임 씬 HUD에 들어 있는 도트 그림
+        Sprite ready = px != null ? px.ringReady : null;
+        if (ready == null) return;
+        s.skinned = true;
+        float ringSize = Size / px.ringOuterRatio;
+        float hole = ringSize * px.ringHoleRatio;
+
+        // 뒤 어두운 원판
+        RectTransform back = NewRect("Back", s.root);
+        back.anchorMin = back.anchorMax = back.pivot = new Vector2(0.5f, 0.5f);
+        back.sizeDelta = new Vector2(hole + 4f, hole + 4f);
+        Image backImg = back.gameObject.AddComponent<Image>();
+        backImg.sprite = SkillUtil.CircleSprite();
+        backImg.color = new Color(0.08f, 0.09f, 0.11f, 0.95f);
+        backImg.raycastTarget = false;
+        back.SetAsFirstSibling();
+
+        // 아이콘: 구멍 안에 들어가게 (그림이 없으면 직업 색 동그라미)
+        RectTransform ir = s.icon.rectTransform;
+        ir.anchorMin = ir.anchorMax = ir.pivot = new Vector2(0.5f, 0.5f);
+        float iconSize = s.icon.sprite != null ? hole * 0.72f : hole * 0.82f;
+        ir.sizeDelta = new Vector2(iconSize, iconSize);
+        ir.anchoredPosition = Vector2.zero;
+        if (s.icon.sprite == null) s.icon.sprite = SkillUtil.CircleSprite();
+
+        // 충전 덮개: 동그랗게 위에서부터
+        RectTransform cr = s.cover.rectTransform;
+        cr.anchorMin = cr.anchorMax = cr.pivot = new Vector2(0.5f, 0.5f);
+        cr.sizeDelta = new Vector2(hole, hole);
+        cr.anchoredPosition = Vector2.zero;
+        s.cover.sprite = SkillUtil.CircleSprite();
+
+        // 고리 (덮개 위, 글자 아래)
+        RectTransform br = s.border.rectTransform;
+        br.anchorMin = br.anchorMax = br.pivot = new Vector2(0.5f, 0.5f);
+        br.sizeDelta = new Vector2(ringSize, ringSize);
+        br.anchoredPosition = Vector2.zero;
+        s.border.sprite = ready;
+        s.border.preserveAspect = true;
+        s.border.transform.SetSiblingIndex(s.cover.transform.GetSiblingIndex() + 1);
+        s.percent.transform.SetAsLastSibling();
     }
 
     private static RectTransform NewRect(string name, Transform parent)

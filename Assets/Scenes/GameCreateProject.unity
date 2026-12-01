@@ -826,8 +826,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: df557755a4fb3c5429d43ac72ff5c935, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BossDirector
-  orcBattleMusic: {fileID: 8300000, guid: ea0c3b6760904d3f8a84d6b74f24cfeb, type: 3}
-  orcWarningSound: {fileID: 8300000, guid: dce975addf2e43fb8074ab94ee810e02, type: 3}
   tiers:
   - displayName: "\uC232\uC758 \uD30C\uC218\uAFBC"
     spawnTime: 300
@@ -888,6 +886,8 @@ MonoBehaviour:
   offerAugmentOnKill: 1
   lastBossEndsGame: 1
   uiFont: {fileID: 0}
+  orcBattleMusic: {fileID: 8300000, guid: ea0c3b6760904d3f8a84d6b74f24cfeb, type: 3}
+  orcWarningSound: {fileID: 8300000, guid: dce975addf2e43fb8074ab94ee810e02, type: 3}
 --- !u!4 &44933488
 Transform:
   m_ObjectHideFlags: 0

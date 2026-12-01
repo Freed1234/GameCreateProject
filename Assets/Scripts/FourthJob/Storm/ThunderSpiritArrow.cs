@@ -33,7 +33,7 @@ public class ThunderSpiritArrow : FourthJobSkill
     private const string ArrowFx = "thunder_arrow", HitFx = "thunder_hit", ZapFx = "thunder_zap";
 
     public override ArcherBranch Branch => ArcherBranch.Storm;
-    public override string DisplayName => "어센트 · 뇌령의 화살";
+    public override string DisplayName => "비기 · 뇌령의 화살";
     public override string Description => "번개 정령이 실린 화살이 적에게 꽂히면\n화면 안의 모든 적에게 전격이 연쇄로 튐";
 
     private readonly List<EnemyHealth> order = new List<EnemyHealth>(128);

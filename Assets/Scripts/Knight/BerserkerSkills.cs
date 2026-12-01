@@ -68,6 +68,7 @@ public class BloodMoonPassive : MonoBehaviour, IKnightSkill
         if (Instance == this) Instance = null;
         if (session != null) session.KillRegistered -= OnKill;
         KnightUtil.DamageMultiplier = 1f;
+        if (aura3 != null) { Destroy(aura3); aura3 = null; }
         foreach (FloatingBlade b in live) if (b != null) Destroy(b.gameObject);
         live.Clear();
         foreach (FloatingBlade b in summoned) if (b != null) Destroy(b.gameObject);
@@ -154,8 +155,23 @@ public class BloodMoonPassive : MonoBehaviour, IKnightSkill
         SkillFx.Burst(b.transform.position, 0.1f, 0.7f, new Color(1f, 0.25f, 0.3f, 0.6f), 0.2f, true);
     }
 
+    // 3차 버서커: 몸 전체를 감싸는 붉은 오러 (Resources/SkillFx/bsk_aura)
+    //   4차(천검 난무)를 배우면 이 오러는 꺼지고, 양옆에서 솟는 붉은 불꽃(bsk_aura3)으로 바뀜
+    private GameObject aura3;
+    private Vector2 Origin3 => transform.position;
+    private void UpdateAura3()
+    {
+        BerserkerOrigin o = GetComponent<BerserkerOrigin>();
+        bool fourth = o != null && o.isActiveAndEnabled;
+        if (fourth) { if (aura3 != null) { Destroy(aura3); aura3 = null; } return; }
+        if (aura3 != null || !BskFx.Has("bsk_aura")) return;
+        KnightFxAnim a = BskFx.Play("bsk_aura", Origin3 + new Vector2(0f, 0.35f), 1.9f, 0.6f, 0f, transform, 59);
+        if (a != null) { a.loop = true; aura3 = a.gameObject; SbFx.Behind(a, transform, -1); }
+    }
+
     private void Update()
     {
+        UpdateAura3();
         float hp = health != null && health.MaxHealth > 0 ? (float)health.CurrentHealth / health.MaxHealth : 1f;
         KnightUtil.DamageMultiplier = 1f + (1f - Mathf.Clamp01(hp)) * lowHealthBonus;
 
@@ -366,8 +382,7 @@ public class BerserkerBloodSlam : KnightSkillBase
             {
                 float a = (i + ring * 0.5f) * Mathf.PI * 2f / counts[ring];
                 Vector2 p = c + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * radii[ring];
-                if (BskFx.Play("bsk_rise", p + new Vector2(0f, 0.45f), 1.3f, 0.45f) == null)
-                    KnightUtil.Fx("blood_spike", p + new Vector2(0f, 0.35f), 1.2f, 0.4f, 0f, Color.white);
+                KnightUtil.Fx("blood_spike", p + new Vector2(0f, 0.35f), 1.2f, 0.4f, 0f, Color.white); // 원래대로: 붉은 피 결정 (스킬 아이콘과 같은 모양)
                 KnightUtil.Circle(p, 0.75f, spikeDamage, hit);
             }
         }
@@ -405,6 +420,7 @@ public class BerserkerFrenzy : KnightSkillBase
         KnightUtil.Lifesteal = lifesteal;
         SkillFx.Burst(Origin, 0.5f, 4f, new Color(1f, 0.15f, 0.2f, 0.6f), 0.35f, true);
         BskFx.Play("bsk_drain", Origin, 2.6f, 0.55f, 0f, transform, 63); // 피를 빨아들이는 소용돌이
+        KnightLook.PlayPose(transform, "cast", 0.55f); // 검을 높이 드는 그림 (지금은 뒷모습만 있음)
         if (aura == null)
         {
             var go = new GameObject("FrenzyAura");
@@ -593,7 +609,7 @@ public class BerserkerDeathLotus : FourthJobSkill, IKnightSkill
     public KnightBranch KnightBranch => KnightBranch.Berserker;
     public override ArcherBranch Branch => ArcherBranch.Shadow; // (4차 칸 색깔용)
     public override string DisplayName => "검의 연꽃";
-    public override string Description => "검 12개를 사방으로 뿜어 적을 하나씩 베고, 남은 검은 8초 동안 머물며 다가오는 적을 벱니다. 오리진 때 같이 날아갑니다.";
+    public override string Description => "검 12개를 사방으로 뿜어 적을 하나씩 베고, 남은 검은 8초 동안 머물며 다가오는 적을 벱니다. 오의를 쓸 때 같이 날아갑니다.";
 
     protected override void Awake()
     {
@@ -644,14 +660,14 @@ public class BerserkerOrigin : FourthJobSkill, IKnightSkill
     public override ArcherBranch Branch => ArcherBranch.Shadow;
     public override string DisplayName => "천검 난무";
 
-    // 4차 버서커: 등 뒤에 붉은 불꽃 오러가 늘 타오름 (Resources/SkillFx/bsk_aura)
+    // 4차 버서커: 등 뒤 양옆에서 붉은 불꽃이 솟음 (Resources/SkillFx/bsk_aura3)
     private GameObject auraFx;
     protected override void Update()
     {
         base.Update();
-        if (auraFx == null && BskFx.Has("bsk_aura"))
+        if (auraFx == null && BskFx.Has("bsk_aura3"))
         {
-            KnightFxAnim a = BskFx.Play("bsk_aura", Origin + new Vector2(0f, 0.35f), 1.9f, 0.6f, 0f, transform, 59);
+            KnightFxAnim a = BskFx.Play("bsk_aura3", (Vector2)transform.position + new Vector2(0f, 0.45f), 1.1f, 0.6f, 0f, transform, 59);
             if (a != null) { a.loop = true; auraFx = a.gameObject; SbFx.Behind(a, transform, -1); }
         }
     }

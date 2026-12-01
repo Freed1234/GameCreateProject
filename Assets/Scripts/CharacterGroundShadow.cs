@@ -18,6 +18,10 @@ public sealed class CharacterGroundShadow : MonoBehaviour
     private Vector3? fixedScale;
     private bool fadeWithBody;
 
+    public SpriteRenderer Target => targetRenderer != null ? targetRenderer : GetComponent<SpriteRenderer>();
+    public Vector2 FootOffset => footOffset;
+    public float Width => width;
+
     // Boss art uses a centred, padded frame. Anchor to the feet in the idle pose,
     // keeping the footprint stable when an attack stretches the body.
     public void AddBossShadow(SpriteRenderer body, bool fadeWithBody = false)

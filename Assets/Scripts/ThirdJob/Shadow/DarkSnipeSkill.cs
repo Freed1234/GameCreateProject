@@ -52,6 +52,8 @@ public class DarkSnipeSkill : ThirdJobSkill
 
         foreach (EnemyHealth enemy in SkillUtil.Enemies(Enemies))
         {
+            if (enemy == null || enemy.IsDead || !enemy.isActiveAndEnabled)
+                continue; // 같은 프레임에 이미 죽어 파괴된 적
             Vector2 v = (Vector2)enemy.transform.position - from;
             float along = Vector2.Dot(v, dir);
             float side = Mathf.Abs(v.x * dir.y - v.y * dir.x);

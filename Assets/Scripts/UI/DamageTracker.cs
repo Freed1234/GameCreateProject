@@ -48,7 +48,9 @@ public class DamageTracker : MonoBehaviour
         obj.AddComponent<DamageTracker>();
         if (FindAnyObjectByType<DamageNumbers>() == null)
             obj.AddComponent<DamageNumbers>();
+#if UNITY_EDITOR
         Debug.Log("[DamageTracker] 데미지 숫자/흡혈용 오브젝트를 자동으로 추가했습니다.");
+#endif
     }
 
     public static bool TryReadHp(EnemyHealth enemy, out int hp)

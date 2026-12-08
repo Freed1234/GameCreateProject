@@ -10,7 +10,7 @@ using UnityEngine.UI;
 // ───────────────────────────────────────────────────────────────
 public class DevCheats : MonoBehaviour
 {
-    private const bool Enabled = true; // false로 바꾸면 파일을 지우지 않고도 끌 수 있음
+    private static bool Enabled => Application.isEditor; // 에디터에서만 (플레이어 빌드에는 치트 없음)
 
     private static readonly BindingFlags Any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
     private GameObject panel;

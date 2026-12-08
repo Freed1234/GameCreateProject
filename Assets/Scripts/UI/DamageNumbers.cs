@@ -103,7 +103,7 @@ public class DamageNumbers : MonoBehaviour
     {
         GameSession session = GameSession.Instance;
         Transform player = session != null && session.Player != null ? session.Player.transform : null;
-        if (logPlayerHits && session != null && session.Player != null)
+        if (logPlayerHits && Application.isEditor && session != null && session.Player != null)
         {
             int now = session.Player.CurrentHealth;
             Debug.Log($"[데미지 숫자] 플레이어 {(delta < 0 ? delta.ToString() : "+" + delta)} " +
@@ -122,7 +122,7 @@ public class DamageNumbers : MonoBehaviour
         if (active.Count >= maxOnScreen)
             Recycle(0); // 너무 많으면 가장 오래된 것부터 정리
 
-        if (!loggedFirst)
+        if (!loggedFirst && Application.isEditor) // 확인용 로그: 에디터에서만
         {
             loggedFirst = true;
             Debug.Log($"[DamageNumbers] 첫 데미지 숫자 표시: {value}");

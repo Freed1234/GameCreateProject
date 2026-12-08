@@ -42,7 +42,9 @@ public static class BossUtil
     private static readonly MethodInfo pDie = typeof(PlayerHealth).GetMethod("Die", Flags);
     private static readonly MethodInfo pSetAlpha = typeof(PlayerHealth).GetMethod("SetAlphaMultiplier", Flags);
     private static bool warned;
+#if UNITY_EDITOR
     private static float lastBlockedLog;
+#endif
 
     public static bool DamagePlayer(PlayerHealth player, int damage)
     {
@@ -60,12 +62,14 @@ public static class BossUtil
 
         if (Time.time < (float)pNextDamage.GetValue(player))
         {
-            // 확인용 기록 (0.5초에 한 번만)
+#if UNITY_EDITOR
+            // 확인용 기록 (0.5초에 한 번만, 에디터에서만)
             if (Time.unscaledTime - lastBlockedLog > 0.5f)
             {
                 lastBlockedLog = Time.unscaledTime;
                 Debug.Log($"[보스] 공격이 맞았지만 무적 시간이라 피해 없음 (피해 {damage} 무시됨)");
             }
+#endif
             return false; // 무적 시간
         }
 
@@ -81,7 +85,9 @@ public static class BossUtil
         if (GearEffects.BlockBossHit()) { GiveInvincibility(player); return true; }
 
         int hp = Mathf.Max(0, (int)pCurrent.GetValue(player) - damage);
+#if UNITY_EDITOR
         Debug.Log($"[보스] 공격 명중: 플레이어에게 피해 {damage}");
+#endif
         pCurrent.SetValue(player, hp);
         GameAudio.Instance?.PlayPlayerHit();
 

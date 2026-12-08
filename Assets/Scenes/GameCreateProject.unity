@@ -828,7 +828,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BossDirector
   tiers:
   - displayName: "\uC232\uC758 \uD30C\uC218\uAFBC"
-    spawnTime: 300
+    spawnTime: 240
     maxHealth: 250
     moveSpeed: 1.6
     scale: 2
@@ -845,7 +845,7 @@ MonoBehaviour:
     artId: 
     tierIndex: 0
   - displayName: "\uBD89\uC740 \uC1A1\uACF3\uB2C8"
-    spawnTime: 600
+    spawnTime: 480
     maxHealth: 600
     moveSpeed: 1.9
     scale: 2.4
@@ -862,7 +862,7 @@ MonoBehaviour:
     artId: 
     tierIndex: 0
   - displayName: "\uD0C0\uB77D\uD55C \uACE0\uBAA9\uC655"
-    spawnTime: 900
+    spawnTime: 720
     maxHealth: 1400
     moveSpeed: 2
     scale: 2.8
@@ -888,6 +888,7 @@ MonoBehaviour:
   uiFont: {fileID: 0}
   orcBattleMusic: {fileID: 8300000, guid: ea0c3b6760904d3f8a84d6b74f24cfeb, type: 3}
   orcWarningSound: {fileID: 8300000, guid: dce975addf2e43fb8074ab94ee810e02, type: 3}
+  orcWarningVolume: 0.2
 --- !u!4 &44933488
 Transform:
   m_ObjectHideFlags: 0
@@ -5208,7 +5209,7 @@ MonoBehaviour:
     effect: 4
     value: 3
     maxStacks: 3
-    startOwned: 1
+    startOwned: 0
 --- !u!1 &537577589
 GameObject:
   m_ObjectHideFlags: 0

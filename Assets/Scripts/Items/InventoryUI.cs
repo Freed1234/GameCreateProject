@@ -10,6 +10,7 @@ public class InventoryUI : MonoBehaviour
 {
     private static InventoryUI instance;
     private static int closedFrame = -1;
+    private bool pausedGame; // 이 창이 게임을 멈췄는지 (닫을 때 이 창이 멈춘 경우만 다시 재생)
 
     public static bool IsOpen => instance != null && instance.window != null && instance.window.activeSelf;
     // Esc로 이 창을 닫은 프레임에는 일시정지 창이 같이 열리지 않도록
@@ -362,6 +363,8 @@ public class InventoryUI : MonoBehaviour
     private void Open()
     {
         if (window == null) return;
+        // 가방이 열려 있는 동안 게임 정지 (이미 다른 창으로 멈춰 있으면 그대로 둠)
+        pausedGame = GameSession.Instance != null && GameSession.Instance.Pause();
         window.transform.SetAsLastSibling();
         window.SetActive(true);
         Refresh();
@@ -371,6 +374,8 @@ public class InventoryUI : MonoBehaviour
     {
         if (window != null) window.SetActive(false);
         UITooltip.Hide();
+        if (pausedGame && GameSession.Instance != null) GameSession.Instance.Resume();
+        pausedGame = false;
     }
 
     private void Refresh()

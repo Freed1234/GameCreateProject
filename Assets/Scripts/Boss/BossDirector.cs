@@ -87,6 +87,7 @@ public class BossDirector : MonoBehaviour
         {
             displayName = "뿌리 포식자", spawnTime = 600f, maxHealth = 650, moveSpeed = 1.0f, scale = 3f,
             color = new Color(0.4f, 0.5f, 0.25f), attackInterval = 1.9f, phases = 1, expReward = 20,
+            contactDamage = 2, attackDamage = 3,
             theme = BossTheme.Root, artId = "boss_root",
             // 일반 공격(쓸기)과 큰 기술(땅속 뿌리 · 짓누르고 휩쓸기 · 십자 뿌리 찍기)을 번갈아
             patterns = new[] { BossController.Pattern.Sweep, BossController.Pattern.RootLine, BossController.Pattern.SlamCombo, BossController.Pattern.XStrike }
@@ -95,6 +96,7 @@ public class BossDirector : MonoBehaviour
         {
             displayName = "망령 기마대장", spawnTime = 900f, maxHealth = 1450, moveSpeed = 2.2f, scale = 2.8f,
             color = new Color(0.3f, 0.2f, 0.4f), attackInterval = 2.1f, phases = 3, expReward = 40,
+            contactDamage = 2, attackDamage = 4,
             theme = BossTheme.Rider, artId = "boss_rider",
             phaseNames = new[] { "1페이즈", "2페이즈 · 망령의 행군", "3페이즈 · 죽음의 질주" },
             patterns = new[] { BossController.Pattern.Charge, BossController.Pattern.LanceRush, BossController.Pattern.GhostSword, BossController.Pattern.Lance, BossController.Pattern.Slam, BossController.Pattern.Radial }
@@ -113,6 +115,8 @@ public class BossDirector : MonoBehaviour
 
     [SerializeField] private AudioClip orcBattleMusic;
     [SerializeField] private AudioClip orcWarningSound;
+    [Tooltip("오크 족장(중간보스) 등장 경고음 크기")]
+    [SerializeField, Range(0f, 1f)] private float orcWarningVolume = 0.4f;
     private BossController musicOwner;
 
     private void EndOrcMusic()
@@ -206,7 +210,7 @@ public class BossDirector : MonoBehaviour
 
         incomingDirection = SkillUtil.Rotate(Vector2.right, UnityEngine.Random.Range(0f, 360f));
         showIncoming = true;
-        if (tier.theme == BossTheme.Orc) SkillSound.Play(orcWarningSound);
+        if (tier.theme == BossTheme.Orc) SkillSound.Play(orcWarningSound, orcWarningVolume);
         ShowBanner("WARNING", $"{tier.displayName} 이(가) {BossUtil.CompassName(incomingDirection)}에서 다가옵니다", warningSeconds + 1f);
         yield return new WaitForSeconds(warningSeconds);
 

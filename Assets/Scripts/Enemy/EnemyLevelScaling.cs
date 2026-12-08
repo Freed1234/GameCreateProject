@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 // 시간이 지날수록(기본) 또는 플레이어 레벨이 오를수록 적이 강해짐 + 빨간 동그라미 대신 슬라임/버섯 모습 (색 = 강함 단계).
-// 기본은 "시간 기준": 1분마다 체력·속도가 오르고, 5분마다 몸통 피해 +1, 3분마다 색이 바뀜.
+// 기본은 "시간 기준": 1분마다 체력·속도가 오르고, 3분마다 몸통 피해 +1 (새총 돌도 같이), 3분마다 색이 바뀜.
 // 게임 씬에 플레이어 성장(PlayerProgression)이 있으면 실행할 때 자동으로 생김. 따로 설치할 것 없음.
 // 숫자를 바꾸려면: 플레이 중 Hierarchy의 "EnemyLevelScaling" 선택 → 인스펙터 (또는 씬에 직접 붙여 두고 조절)
 // 팀원 코드(EnemyHealth, EnemyMovement, PlayerHealth)는 고치지 않고 값만 바꿈.
@@ -20,14 +20,14 @@ public class EnemyLevelScaling : MonoBehaviour
     [SerializeField] private ScaleBy scaleBy = ScaleBy.Time;
 
     [Header("시간 기준 (1분마다)")]
-    [Tooltip("체력 배수 = 1 + 이 값 × 분 + 아래 값 × 분²   (기본: 5분 2.75배, 10분 5.5배, 15분 9.25배)")]
-    [SerializeField, Min(0f)] private float healthPerMinute = 0.25f;
+    [Tooltip("체력 배수 = 1 + 이 값 × 분 + 아래 값 × 분²   (기본: 4분 2.9배, 8분 5.7배, 12분 9.5배 — 보스 4·8·12분)")]
+    [SerializeField, Min(0f)] private float healthPerMinute = 0.35f;
     [Tooltip("뒤로 갈수록 더 가파르게 (분² 곱하는 값)")]
-    [SerializeField, Min(0f)] private float healthPerMinuteSquared = 0.02f;
+    [SerializeField, Min(0f)] private float healthPerMinuteSquared = 0.03f;
     [Tooltip("이동 속도 +% (0.03 = 1분마다 3%, 최대 배수는 아래 '적 이동 속도 최대 배수')")]
     [SerializeField, Min(0f)] private float speedPerMinute = 0.03f;
     [Tooltip("이 분마다 몸통 피해 +1 (0 = 안 올림)")]
-    [SerializeField, Min(0f)] private float contactDamageEveryMinutes = 5f;
+    [SerializeField, Min(0f)] private float contactDamageEveryMinutes = 3f;
     [Tooltip("이 분마다 색(강함 단계)이 바뀜: 초록 → 파랑 → 보라 → 빨강 → 금색")]
     [SerializeField, Min(0.1f)] private float minutesPerTier = 3f;
 

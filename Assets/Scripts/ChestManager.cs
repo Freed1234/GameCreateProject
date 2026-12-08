@@ -35,6 +35,8 @@ public sealed class ChestManager : MonoBehaviour
     [SerializeField, Min(.01f)] private float pickupDelay = .35f;
     [SerializeField, Min(.01f)] private float fadeDuration = 1.2f;
     [SerializeField, Min(1)] private int healAmount = 3;
+    [Tooltip("물약 최대 보유 개수. 가득 차 있으면 물약 보상은 줍지 않고 남겨 둠")]
+    [SerializeField, Min(1)] private int maxPotions = 3;
     [SerializeField, Min(0f)] private float healWeight = 50, magnetWeight = 20;
     [Tooltip("0: 새 게임마다 새 시드. 그 외 값: 배치 재현용 고정 시드")]
     [SerializeField] private int seedOverride;
@@ -122,7 +124,7 @@ public sealed class ChestManager : MonoBehaviour
     }
     bool CanUse(Reward reward)
     {
-        if(reward==Reward.Heal) return health.isActiveAndEnabled && !health.IsDead;
+        if(reward==Reward.Heal) return health.isActiveAndEnabled && !health.IsDead && PotionCount<maxPotions;
         return experience.isActiveAndEnabled && experience.HasWaitingExperience;
     }
     void MoveItem(ChestRecord record,Vector2 playerPosition,Vector2 playerStart)

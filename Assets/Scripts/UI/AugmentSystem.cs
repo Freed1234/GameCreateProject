@@ -65,8 +65,7 @@ public class AugmentSystem : MonoBehaviour
         new Augment { id = "HASTE", displayName = "신속", description = "스킬 쿨타임 -25%",
             rarity = Rarity.Epic, effect = Effect.SkillCooldown, value = 25f, maxStacks = 2 },
         new Augment { id = "VAMP", displayName = "흡혈", description = "(패시브) 준 피해의 3%만큼 체력 회복",
-            rarity = Rarity.Rare, effect = Effect.Lifesteal, value = 3f, maxStacks = 3,
-            startOwned = true }, // 임시: 게임 시작부터 흡혈 1개 보유
+            rarity = Rarity.Rare, effect = Effect.Lifesteal, value = 3f, maxStacks = 3 },
     };
 
     private readonly Dictionary<string, int> stacks = new Dictionary<string, int>();

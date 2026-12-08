@@ -43,7 +43,10 @@ public sealed class GoblinStone : MonoBehaviour
             }
             PlayerHealth player = collider.GetComponentInParent<PlayerHealth>();
             if (player == null || collider.isTrigger) continue;
-            player.TakeDamage(damage);
+            // 몸통 피해처럼 시간이 지날수록 세지고, 방어력도 적용 (0이면 완전히 막음)
+            int amount = damage + (EnemyLevelScaling.Instance != null ? EnemyLevelScaling.Instance.ContactBonus : 0);
+            if (PlayerDefense.Instance != null) amount = PlayerDefense.Instance.Reduce(amount);
+            if (amount > 0) player.TakeDamage(amount);
             Destroy(gameObject);
             return;
         }

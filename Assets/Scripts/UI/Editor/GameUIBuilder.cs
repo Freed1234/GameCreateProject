@@ -242,9 +242,9 @@ public static class GameUIBuilder
         RectTransform titleBox = Anchored("TitleBox", root, TopCenter, TopCenter,
             new Vector2(0f, -110f), new Vector2(1000f, 240f));
         Img(titleBox, rounded, new Color(InnerColor.r, InnerColor.g, InnerColor.b, 0.82f));
-        Label("Title", titleBox, "PROJECT SURVIVOR", 80, AccentColor, TextAnchor.MiddleCenter,
+        Label("Title", titleBox, "THE SECRET OF THE WILD", 80, AccentColor, TextAnchor.MiddleCenter,
             Center, Center, new Vector2(0f, 18f), new Vector2(960f, 120f), true);
-        Label("Subtitle", titleBox, "(temporary title)", 26, SubTextColor, TextAnchor.MiddleCenter,
+        Label("Subtitle", titleBox, "", 26, SubTextColor, TextAnchor.MiddleCenter,
             Center, Center, new Vector2(0f, -64f), new Vector2(960f, 40f));
 
         // 버튼 3개 (세로)
